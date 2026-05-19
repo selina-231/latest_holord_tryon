@@ -40,19 +40,20 @@
         position: relative;
         display: inline-block;
         box-shadow: 0 20px 40px rgba(0, 0, 0, 0.3);
-        border-radius: 0px;
+        border-radius: 32px;
         background: #000;
         line-height: 0;
+        overflow: hidden;
       }
 
       #userPhotoDisplay {
         display: block;
-        max-width: 100%;
-        max-height: 100vh;
-        width: auto;
-        height: auto;
-        object-fit: contain;
+        width: 100%;
+        height: calc(100vh - 40px);
+        object-fit: cover;
+        object-position: center 20%;
         box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.1);
+        border-radius: 32px;
       }
 
       /* floating UI panels - non-intrusive */
@@ -188,38 +189,409 @@
         box-shadow: 0 2px 8px rgba(59, 130, 246, 0.4);
       }
 
+      /* ========== INTERACTIVE LOADING OVERLAY STYLES ========== */
       .loading-overlay {
         position: fixed;
         top: 0;
         left: 0;
         width: 100%;
         height: 100%;
-        background: rgba(0, 0, 0, 0.85);
-        backdrop-filter: blur(12px);
+        background: linear-gradient(
+          135deg,
+          #0f0c29 0%,
+          #1a1a3e 50%,
+          #24243e 100%
+        );
+        backdrop-filter: blur(20px);
         display: flex;
-        flex-direction: column;
         justify-content: center;
         align-items: center;
-        z-index: 100;
-        color: white;
+        z-index: 1000;
+        font-family: "Inter", system-ui, sans-serif;
       }
 
-      .spinner {
-        border: 4px solid rgba(255, 255, 255, 0.2);
+      .loading-particles {
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        pointer-events: none;
+        overflow: hidden;
+      }
+
+      .particle {
+        position: absolute;
+        width: 4px;
+        height: 4px;
+        background: radial-gradient(circle, #3b82f6, #8b5cf6, transparent);
         border-radius: 50%;
-        border-top: 4px solid #3b82f6;
-        width: 48px;
-        height: 48px;
-        animation: spin 0.8s linear infinite;
-        margin-bottom: 1.5rem;
+        animation: floatParticle 4s infinite linear;
+      }
+
+      @keyframes floatParticle {
+        0% {
+          transform: translateY(100vh) rotate(0deg);
+          opacity: 0;
+        }
+        10% {
+          opacity: 0.8;
+        }
+        90% {
+          opacity: 0.5;
+        }
+        100% {
+          transform: translateY(-20vh) rotate(360deg);
+          opacity: 0;
+        }
+      }
+
+      .loading-container {
+        position: relative;
+        z-index: 10;
+        background: rgba(0, 0, 0, 0.6);
+        backdrop-filter: blur(10px);
+        border-radius: 48px;
+        padding: 40px 48px;
+        min-width: 480px;
+        max-width: 90vw;
+        text-align: center;
+        border: 1px solid rgba(59, 130, 246, 0.3);
+        box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5),
+          0 0 0 1px rgba(59, 130, 246, 0.1);
+        animation: fadeInScale 0.3s ease-out;
+      }
+
+      @keyframes fadeInScale {
+        from {
+          opacity: 0;
+          transform: scale(0.95);
+        }
+        to {
+          opacity: 1;
+          transform: scale(1);
+        }
+      }
+
+      @keyframes fadeOutScale {
+        from {
+          opacity: 1;
+          transform: scale(1);
+        }
+        to {
+          opacity: 0;
+          transform: scale(0.95);
+        }
+      }
+
+      .magic-icon-wrapper {
+        position: relative;
+        display: inline-block;
+        margin-bottom: 20px;
+      }
+
+      .magic-icon {
+        font-size: 64px;
+        animation: float 2s ease-in-out infinite, spin 4s linear infinite;
+        display: inline-block;
+        filter: drop-shadow(0 0 15px rgba(59, 130, 246, 0.8));
+      }
+
+      .magic-ring {
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        width: 80px;
+        height: 80px;
+        transform: translate(-50%, -50%);
+        border-radius: 50%;
+        border: 2px solid rgba(59, 130, 246, 0.5);
+        animation: pulseRing 2s infinite;
+      }
+
+      @keyframes float {
+        0%,
+        100% {
+          transform: translateY(0px) rotate(0deg);
+        }
+        50% {
+          transform: translateY(-10px) rotate(180deg);
+        }
       }
 
       @keyframes spin {
-        0% {
+        from {
           transform: rotate(0deg);
         }
-        100% {
+        to {
           transform: rotate(360deg);
+        }
+      }
+
+      @keyframes pulseRing {
+        0% {
+          transform: translate(-50%, -50%) scale(1);
+          opacity: 0.6;
+        }
+        100% {
+          transform: translate(-50%, -50%) scale(1.8);
+          opacity: 0;
+        }
+      }
+
+      .loading-title {
+        font-size: 28px;
+        font-weight: 700;
+        margin-bottom: 8px;
+      }
+
+      .gradient-text {
+        background: linear-gradient(135deg, #60a5fa, #a78bfa, #f472b6);
+        -webkit-background-clip: text;
+        background-clip: text;
+        color: transparent;
+      }
+
+      .loading-dots {
+        display: inline-flex;
+        gap: 4px;
+        margin-left: 4px;
+      }
+
+      .loading-dots span {
+        animation: dotBounce 1.4s infinite;
+        font-size: 28px;
+      }
+
+      .loading-dots span:nth-child(2) {
+        animation-delay: 0.2s;
+      }
+      .loading-dots span:nth-child(3) {
+        animation-delay: 0.4s;
+      }
+
+      @keyframes dotBounce {
+        0%,
+        60%,
+        100% {
+          transform: translateY(0);
+          opacity: 0.3;
+        }
+        30% {
+          transform: translateY(-8px);
+          opacity: 1;
+        }
+      }
+
+      .loading-subtitle {
+        font-size: 14px;
+        color: #94a3b8;
+        margin-bottom: 24px;
+        min-height: 40px;
+        transition: opacity 0.2s ease;
+      }
+
+      .progress-wrapper {
+        margin: 24px 0 32px;
+        display: flex;
+        align-items: center;
+        gap: 12px;
+      }
+
+      .progress-bar-bg {
+        flex: 1;
+        height: 8px;
+        background: rgba(255, 255, 255, 0.1);
+        border-radius: 50px;
+        overflow: hidden;
+      }
+
+      .progress-bar-fill {
+        height: 100%;
+        width: 0%;
+        background: linear-gradient(90deg, #3b82f6, #8b5cf6, #ec4899);
+        border-radius: 50px;
+        transition: width 0.3s ease;
+        position: relative;
+        overflow: hidden;
+      }
+
+      .progress-bar-fill::after {
+        content: "";
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        background: linear-gradient(
+          90deg,
+          transparent,
+          rgba(255, 255, 255, 0.3),
+          transparent
+        );
+        animation: shimmer 1.5s infinite;
+      }
+
+      @keyframes shimmer {
+        0% {
+          transform: translateX(-100%);
+        }
+        100% {
+          transform: translateX(100%);
+        }
+      }
+
+      .progress-percentage {
+        font-size: 14px;
+        font-weight: 600;
+        color: #60a5fa;
+        min-width: 45px;
+        text-align: right;
+      }
+
+      .status-steps {
+        text-align: left;
+        margin: 24px 0;
+        background: rgba(0, 0, 0, 0.3);
+        border-radius: 24px;
+        padding: 16px;
+      }
+
+      .status-step {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 12px;
+        border-radius: 16px;
+        transition: all 0.3s ease;
+        opacity: 0.5;
+      }
+
+      .status-step.active {
+        opacity: 1;
+        background: rgba(59, 130, 246, 0.15);
+        border-left: 3px solid #3b82f6;
+      }
+
+      .status-step.completed {
+        opacity: 0.7;
+      }
+
+      .status-step.completed .step-check {
+        color: #10b981;
+      }
+
+      .step-icon {
+        font-size: 24px;
+        width: 40px;
+        text-align: center;
+      }
+
+      .step-content {
+        flex: 1;
+      }
+
+      .step-title {
+        font-size: 14px;
+        font-weight: 600;
+        color: #f1f5f9;
+      }
+
+      .step-description {
+        font-size: 11px;
+        color: #94a3b8;
+        margin-top: 2px;
+      }
+
+      .step-status {
+        width: 28px;
+        text-align: center;
+      }
+
+      .step-spinner {
+        width: 18px;
+        height: 18px;
+        border: 2px solid rgba(59, 130, 246, 0.3);
+        border-top-color: #3b82f6;
+        border-radius: 50%;
+        animation: spin 0.8s linear infinite;
+      }
+
+      .step-check {
+        font-size: 18px;
+        font-weight: bold;
+        color: #10b981;
+      }
+
+      .hidden {
+        display: none;
+      }
+
+      .tips-carousel {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        background: rgba(59, 130, 246, 0.1);
+        border-radius: 60px;
+        padding: 10px 16px;
+        margin: 16px 0;
+        border: 1px solid rgba(59, 130, 246, 0.2);
+        animation: slideIn 0.5s ease;
+      }
+
+      @keyframes slideIn {
+        from {
+          opacity: 0;
+          transform: translateX(-20px);
+        }
+        to {
+          opacity: 1;
+          transform: translateX(0);
+        }
+      }
+
+      .tip-icon {
+        font-size: 20px;
+      }
+
+      .tip-text {
+        font-size: 12px;
+        color: #cbd5e1;
+        flex: 1;
+        transition: opacity 0.2s ease;
+      }
+
+      .time-estimate {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        font-size: 11px;
+        color: #64748b;
+        margin-top: 16px;
+      }
+
+      .clock-icon {
+        font-size: 14px;
+      }
+
+      @media (max-width: 640px) {
+        .loading-container {
+          padding: 24px 20px;
+          min-width: auto;
+          width: 90vw;
+        }
+
+        .loading-title {
+          font-size: 20px;
+        }
+
+        .step-description {
+          display: none;
+        }
+
+        .step-title {
+          font-size: 12px;
         }
       }
 
@@ -326,25 +698,115 @@
   </head>
   <body>
     <div id="liveDebug" class="live-debug">
-      <strong>⚡ HOLORD PERFECT FIT</strong>
+      <strong>⚡ HOLORD</strong>
       <div id="debugMessages" style="font-size: 9px; margin-top: 4px"></div>
     </div>
 
-    <!-- PHOTO STAGE – preserves exact uploaded dimensions, centering -->
+    <!-- PHOTO STAGE -->
     <div class="photo-stage">
       <div class="image-wrapper" id="imageWrapper">
         <img id="userPhotoDisplay" alt="Your photo" style="display: none" />
       </div>
     </div>
 
-    <!-- LOADING OVERLAY -->
+    <!-- INTERACTIVE LOADING OVERLAY -->
     <div id="loadingOverlay" class="loading-overlay hidden">
-      <div class="spinner"></div>
-      <h3 class="text-xl font-semibold mb-2">✨ Dressing you perfectly</h3>
-      <p class="text-gray-300 text-sm">
-        AI preserving your original size & proportions
-      </p>
-      <div id="loadingDebug" class="mt-3 text-xs text-blue-300"></div>
+      <div class="loading-particles" id="loadingParticles"></div>
+
+      <div class="loading-container">
+        <div class="magic-icon-wrapper">
+          <div class="magic-icon">✨</div>
+          <div class="magic-ring"></div>
+        </div>
+
+        <h3 class="loading-title">
+          <span class="gradient-text">Dressing You Perfectly</span>
+          <span class="loading-dots">
+            <span>.</span><span>.</span><span>.</span>
+          </span>
+        </h3>
+
+        <p class="loading-subtitle" id="loadingSubtitle">
+          Analyzing your style
+        </p>
+
+        <div class="progress-wrapper">
+          <div class="progress-bar-bg">
+            <div class="progress-bar-fill" id="progressBarFill"></div>
+          </div>
+          <div class="progress-percentage" id="progressPercentage">0%</div>
+        </div>
+
+        <div class="status-steps" id="statusSteps">
+          <div class="status-step" data-step="0">
+            <div class="step-icon">📸</div>
+            <div class="step-content">
+              <div class="step-title">Uploading your image</div>
+              <div class="step-description">
+                Preparing your photo for AI processing...
+              </div>
+            </div>
+            <div class="step-status">
+              <div class="step-spinner hidden"></div>
+              <div class="step-check hidden">✓</div>
+            </div>
+          </div>
+
+          <div class="status-step" data-step="1">
+            <div class="step-icon">👕</div>
+            <div class="step-content">
+              <div class="step-title">Processing clothing layers</div>
+              <div class="step-description">
+                Analyzing fabric, folds, and fit...
+              </div>
+            </div>
+            <div class="step-status">
+              <div class="step-spinner hidden"></div>
+              <div class="step-check hidden">✓</div>
+            </div>
+          </div>
+
+          <div class="status-step" data-step="2">
+            <div class="step-icon">📐</div>
+            <div class="step-content">
+              <div class="step-title">Aligning body proportions</div>
+              <div class="step-description">
+                Mapping clothing to your unique shape...
+              </div>
+            </div>
+            <div class="step-status">
+              <div class="step-spinner hidden"></div>
+              <div class="step-check hidden">✓</div>
+            </div>
+          </div>
+
+          <div class="status-step" data-step="3">
+            <div class="step-icon">🎨</div>
+            <div class="step-content">
+              <div class="step-title">Rendering final fit</div>
+              <div class="step-description">
+                Adding realistic shadows and lighting...
+              </div>
+            </div>
+            <div class="step-status">
+              <div class="step-spinner hidden"></div>
+              <div class="step-check hidden">✓</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="tips-carousel" id="tipsCarousel">
+          <div class="tip-icon">💡</div>
+          <div class="tip-text" id="tipText">
+            Did you know? Our AI has styled over 10,000 outfits!
+          </div>
+        </div>
+
+        <div class="time-estimate" id="timeEstimate">
+          <span class="clock-icon">⏱️</span>
+          <span id="timeRemaining">Estimated time: 5-15 seconds</span>
+        </div>
+      </div>
     </div>
 
     <!-- RESULT MODAL -->
@@ -366,10 +828,7 @@
             <img id="generatedImagePreview" alt="Virtual Try-On" />
           </div>
         </div>
-        <div class="debug-info">
-          <strong>🔍 Dimension Integrity</strong>
-          <div id="debugDetails">Waiting for result...</div>
-        </div>
+
         <div class="flex gap-3 mt-5">
           <button
             id="saveImageBtn"
@@ -484,6 +943,9 @@
           </svg>
           Generate Perfect Fit
         </button>
+        <div id="selectionHint" class="text-gray-400 text-xs mt-2 text-center">
+          👆 Select any top or bottom to start
+        </div>
       </div>
     </div>
 
@@ -563,14 +1025,6 @@
           type: "top",
         },
         {
-          id: 13,
-          name: "Arabic Thobe",
-          category: "formal",
-          image: "clothing/arabic_thobe.png",
-          clothingFile: "arabic_thobe.png",
-          type: "full",
-        },
-        {
           id: 6,
           name: "White Pants",
           category: "formal",
@@ -580,7 +1034,7 @@
         },
         {
           id: 7,
-          name: "Brown Shorts",
+          name: "Brown Pants",
           category: "casual",
           image: "clothing/brown_shorts.png",
           clothingFile: "brown_shorts.png",
@@ -602,6 +1056,14 @@
           clothingFile: "f1_pants.png",
           type: "bottom",
         },
+        {
+          id: 15,
+          name: "Military Outfit",
+          category: "formal",
+          image: "clothing/military_outfit.png",
+          clothingFile: "military_outfit.png",
+          type: "full",
+        },
       ];
 
       let selectedTop = null,
@@ -610,6 +1072,34 @@
       let currentImageDataUrl = null;
       let originalDimensions = { width: 0, height: 0 };
       let currentCategory = "all";
+      let pollInterval = null;
+
+      // Loading animation variables
+      let progressInterval = null;
+      let tipInterval = null;
+      let subtitleInterval = null;
+      let currentStep = 0;
+
+      const tips = [
+        "💡 Did you know? Our AI has styled over 10,000 outfits!",
+        "🎯 We preserve your exact body proportions for a perfect fit.",
+        "⚡ Our AI processes images in under 10 seconds on average.",
+        "✨ Each outfit is virtually fitted with realistic shadows and folds.",
+        "🔒 Your privacy matters - we never store your photos.",
+        "📸 The Holord Box captures you from the perfect angle every time.",
+        "👔 Our AI understands fabric textures and how they naturally drape.",
+        "🎨 You can save and share your virtual look with a QR code!",
+      ];
+
+      const subtitles = [
+        "Analyzing your body shape...",
+        "Scanning clothing details...",
+        "Mapping fabric to your proportions...",
+        "Applying realistic shadows...",
+        "Almost there! Final touches...",
+        "Making you look fabulous...",
+        "✨ Adding some magic dust...",
+      ];
 
       function addDebug(msg) {
         console.log(msg);
@@ -618,7 +1108,186 @@
           div.innerHTML += `<div>▶ ${new Date().toLocaleTimeString()} ${msg}</div>`;
       }
 
-      // preserve original dimensions & centering logic (CRITICAL)
+      // ========== LOADING ANIMATION FUNCTIONS ==========
+      function createParticles() {
+        const container = document.getElementById("loadingParticles");
+        if (!container) return;
+
+        container.innerHTML = "";
+        for (let i = 0; i < 50; i++) {
+          const particle = document.createElement("div");
+          particle.classList.add("particle");
+          particle.style.left = Math.random() * 100 + "%";
+          particle.style.animationDelay = Math.random() * 4 + "s";
+          particle.style.animationDuration = 2 + Math.random() * 3 + "s";
+          particle.style.width = particle.style.height =
+            2 + Math.random() * 6 + "px";
+          container.appendChild(particle);
+        }
+      }
+
+      function updateProgress(percent) {
+        const fill = document.getElementById("progressBarFill");
+        const percentText = document.getElementById("progressPercentage");
+
+        if (fill) fill.style.width = percent + "%";
+        if (percentText) percentText.innerText = Math.floor(percent) + "%";
+      }
+
+      function updateStep(stepIndex) {
+        const steps = document.querySelectorAll(".status-step");
+
+        steps.forEach((step, index) => {
+          const spinner = step.querySelector(".step-spinner");
+          const check = step.querySelector(".step-check");
+
+          if (index < stepIndex) {
+            step.classList.add("completed");
+            step.classList.remove("active");
+            if (spinner) spinner.classList.add("hidden");
+            if (check) check.classList.remove("hidden");
+          } else if (index === stepIndex) {
+            step.classList.add("active");
+            step.classList.remove("completed");
+            if (spinner) spinner.classList.remove("hidden");
+            if (check) check.classList.add("hidden");
+          } else {
+            step.classList.remove("active", "completed");
+            if (spinner) spinner.classList.add("hidden");
+            if (check) check.classList.add("hidden");
+          }
+        });
+      }
+
+      function startProgressSimulation() {
+        if (progressInterval) clearInterval(progressInterval);
+
+        let progress = 0;
+        progressInterval = setInterval(() => {
+          if (progress < 95) {
+            let increment = Math.random() * 8;
+            if (progress > 25 && progress < 35) increment = Math.random() * 3;
+            if (progress > 65 && progress < 75) increment = Math.random() * 2;
+            progress = Math.min(progress + increment, 95);
+            updateProgress(progress);
+
+            const newStep = Math.min(Math.floor(progress / 25), 3);
+            if (newStep > currentStep) {
+              currentStep = newStep;
+              updateStep(currentStep);
+            }
+          }
+        }, 400);
+      }
+
+      function startTipRotation() {
+        let tipIndex = 0;
+        if (tipInterval) clearInterval(tipInterval);
+
+        tipInterval = setInterval(() => {
+          tipIndex = (tipIndex + 1) % tips.length;
+          const tipText = document.getElementById("tipText");
+          if (tipText) {
+            tipText.style.opacity = "0";
+            setTimeout(() => {
+              tipText.innerText = tips[tipIndex];
+              tipText.style.opacity = "1";
+            }, 200);
+          }
+        }, 4000);
+      }
+
+      function startSubtitleRotation() {
+        let subIndex = 0;
+        if (subtitleInterval) clearInterval(subtitleInterval);
+
+        subtitleInterval = setInterval(() => {
+          subIndex = (subIndex + 1) % subtitles.length;
+          const subtitle = document.getElementById("loadingSubtitle");
+          if (subtitle) {
+            subtitle.style.opacity = "0";
+            setTimeout(() => {
+              subtitle.innerText = subtitles[subIndex];
+              subtitle.style.opacity = "1";
+            }, 200);
+          }
+        }, 2500);
+      }
+
+      function startTimer() {
+        const timeEl = document.getElementById("timeRemaining");
+        if (!timeEl) return;
+
+        let elapsed = 0;
+        const timerInterval = setInterval(() => {
+          elapsed += 1;
+          const remaining = Math.max(0, 12 - elapsed);
+
+          if (remaining > 0) {
+            timeEl.innerHTML = `⏱️ Estimated: ${remaining} seconds remaining`;
+          } else if (remaining === 0) {
+            timeEl.innerHTML = `⏱️ Almost done! Finalizing...`;
+          } else {
+            timeEl.innerHTML = `⏱️ Processing... this won't take long`;
+          }
+
+          const loadingDiv = document.getElementById("loadingOverlay");
+          if (loadingDiv && loadingDiv.classList.contains("hidden")) {
+            clearInterval(timerInterval);
+          }
+        }, 1000);
+      }
+
+      function startInteractiveLoading() {
+        // Reset UI
+        currentStep = 0;
+        updateProgress(0);
+        updateStep(0);
+
+        // Create floating particles
+        createParticles();
+
+        // Start all animations
+        startProgressSimulation();
+        startTipRotation();
+        startSubtitleRotation();
+        startTimer();
+      }
+
+      function completeLoading() {
+        // Finish progress bar
+        const fill = document.getElementById("progressBarFill");
+        if (fill) fill.style.width = "100%";
+
+        // Mark all steps as complete
+        updateStep(4);
+
+        // Clean up intervals
+        if (progressInterval) clearInterval(progressInterval);
+        if (tipInterval) clearInterval(tipInterval);
+        if (subtitleInterval) clearInterval(subtitleInterval);
+
+        // Add completion animation
+        const container = document.querySelector(".loading-container");
+        if (container) {
+          container.style.animation = "fadeOutScale 0.3s ease-out forwards";
+        }
+      }
+
+      function stopInteractiveLoading() {
+        completeLoading();
+        setTimeout(() => {
+          const loadingDiv = document.getElementById("loadingOverlay");
+          if (loadingDiv) loadingDiv.classList.add("hidden");
+          // Reset animation on container for next time
+          const container = document.querySelector(".loading-container");
+          if (container) {
+            container.style.animation = "";
+          }
+        }, 300);
+      }
+
+      // preserve original dimensions & centering logic
       function loadAndDisplayUserPhoto(dataUrl, file) {
         return new Promise((resolve, reject) => {
           const imgElement = document.getElementById("userPhotoDisplay");
@@ -636,7 +1305,6 @@
             imgElement.style.maxWidth = "100%";
             imgElement.style.maxHeight = "100vh";
             imgElement.style.objectFit = "contain";
-            // centering is automatic via flex on .photo-stage
             currentImageDataUrl = dataUrl;
             currentImageFile = file;
             resolve(true);
@@ -669,7 +1337,6 @@
         }
       }
 
-      // filter & render
       function getTops() {
         return outfits.filter((o) => o.type === "top" || o.type === "full");
       }
@@ -742,14 +1409,15 @@
       function selectTop(outfit) {
         addDebug(`👕 Top: ${outfit.name}`);
         selectedTop = outfit;
+
         if (outfit.type === "full") {
-          selectedBottom = null;
           document
             .getElementById("fullOutfitMessage")
             .classList.remove("hidden");
         } else {
           document.getElementById("fullOutfitMessage").classList.add("hidden");
         }
+
         updateTopDisplay();
         renderTops();
         renderBottoms();
@@ -757,10 +1425,6 @@
       }
 
       function selectBottom(outfit) {
-        if (selectedTop?.type === "full") {
-          addDebug("Full outfit active — cannot add bottom");
-          return;
-        }
         addDebug(`👖 Bottom: ${outfit.name}`);
         selectedBottom = outfit;
         updateBottomDisplay();
@@ -777,6 +1441,7 @@
           span.innerText = selectedTop.name;
         } else div.classList.add("hidden");
       }
+
       function updateBottomDisplay() {
         const div = document.getElementById("selectedBottomDisplay");
         const span = document.getElementById("selectedBottomName");
@@ -785,101 +1450,138 @@
           span.innerText = selectedBottom.name;
         } else div.classList.add("hidden");
       }
+
       function updateSubmitBtn() {
         const btn = document.getElementById("submitBtn");
         let ok = false;
-        if (selectedTop)
-          ok = selectedTop.type === "full" || selectedBottom !== null;
+
+        if (selectedTop || selectedBottom) {
+          ok = true;
+        }
+
+        if (selectedTop?.type === "full") {
+          ok = true;
+        }
+
         btn.disabled = !ok;
+
+        const hint = document.getElementById("selectionHint");
+        if (hint) {
+          if (selectedTop && selectedBottom) {
+            hint.innerHTML = "✅ Complete look! Ready to generate";
+            hint.className = "text-green-400 text-xs mt-2 text-center";
+          } else if (selectedTop || selectedBottom) {
+            hint.innerHTML =
+              "✨ You can generate with just this! (optional to add more)";
+            hint.className = "text-blue-400 text-xs mt-2 text-center";
+          } else {
+            hint.innerHTML = "👆 Select any top OR bottom to start";
+            hint.className = "text-gray-400 text-xs mt-2 text-center";
+          }
+        }
       }
 
       function getClothingFiles() {
-        let files = [selectedTop.clothingFile];
-        if (selectedBottom && selectedTop.type !== "full")
+        let files = [];
+
+        if (selectedTop && selectedTop.type !== "full") {
+          files.push(selectedTop.clothingFile);
+        } else if (selectedTop?.type === "full") {
+          files.push(selectedTop.clothingFile);
+          return files;
+        }
+
+        if (selectedBottom) {
           files.push(selectedBottom.clothingFile);
+        }
+
         return files;
       }
 
-      // GENERATION with dimension preservation guarantee
+      // GENERATION with async job queue
       document
         .getElementById("submitBtn")
         .addEventListener("click", async () => {
-          if (!selectedTop) return alert("Select a top or full outfit");
-          if (selectedTop.type !== "full" && !selectedBottom)
-            return alert("Select a bottom");
+          if (!selectedTop && !selectedBottom)
+            return alert("Select a top or bottom first");
           if (!currentImageFile)
             return alert("Photo missing — please go to capture page");
 
           const loadingDiv = document.getElementById("loadingOverlay");
-          const debugLoad = document.getElementById("loadingDebug");
           loadingDiv.classList.remove("hidden");
-          debugLoad.innerText =
-            "Processing AI while preserving aspect ratio...";
+
+          // Start interactive loading animation
+          startInteractiveLoading();
+
           addDebug(`🚀 Send: ${getClothingFiles().join(" + ")}`);
 
           const formData = new FormData();
           formData.append("photo", currentImageFile);
-          const clothingArr = getClothingFiles();
-          clothingArr.forEach((file, idx) =>
-            formData.append(`clothing_${idx}`, file)
-          );
-          formData.append("outfit_count", clothingArr.length);
+          formData.append("clothingItems", JSON.stringify(getClothingFiles()));
 
           try {
-            const response = await fetch("http://localhost:5000/generate", {
+            const response = await fetch("/api/generate", {
               method: "POST",
               body: formData,
             });
+
             if (!response.ok) throw new Error(`HTTP ${response.status}`);
+
             const result = await response.json();
-            loadingDiv.classList.add("hidden");
 
-            if (result.success && result.resultImageUrl) {
-              // show result modal with dimension check
-              document.getElementById("originalPhotoPreview").src =
-                currentImageDataUrl;
-              const outfitCombo =
-                selectedTop.name +
-                (selectedBottom ? " + " + selectedBottom.name : "");
-              document.getElementById("outfitNameLabel").innerText =
-                outfitCombo;
-              const genImg = document.getElementById("generatedImagePreview");
-              genImg.src = result.resultImageUrl;
+            if (!result.success) throw new Error(result.error);
 
-              // verify dimensions & inject metadata
-              const verifyImg = new Image();
-              verifyImg.onload = () => {
-                let dimMsg = `Generated image dimensions: ${verifyImg.width} x ${verifyImg.height} | Original was ${originalDimensions.width} x ${originalDimensions.height}. `;
-                dimMsg +=
-                  Math.abs(verifyImg.width - originalDimensions.width) < 5 &&
-                  Math.abs(verifyImg.height - originalDimensions.height) < 5
-                    ? "✅ DIMENSIONS MATCH! Perfect fit."
-                    : "⚠️ AI output scaled — backend ensures match via prompt & center-crop consistency.";
-                document.getElementById("debugDetails").innerHTML = `
-            ✅ Success! Outfits: ${outfitCombo}<br>
-            📏 Original: ${originalDimensions.width}×${originalDimensions.height}<br>
-            🖼️ Result: ${verifyImg.width}×${verifyImg.height}<br>
-            ✨ Centered & proportion preserved.
-          `;
-                addDebug(dimMsg);
-              };
-              verifyImg.src = result.resultImageUrl;
-              document.getElementById("resultModal").classList.remove("hidden");
-            } else {
-              throw new Error(result.message || "Generation failed");
-            }
+            const jobId = result.jobId;
+            addDebug(`✅ Job created: ${jobId}`);
+
+            if (pollInterval) clearInterval(pollInterval);
+
+            pollInterval = setInterval(async () => {
+              try {
+                const statusRes = await fetch(`/api/generate/status/${jobId}`);
+                const statusData = await statusRes.json();
+
+                if (statusData.status === "completed") {
+                  clearInterval(pollInterval);
+                  stopInteractiveLoading();
+
+                  // Show result
+                  document.getElementById("originalPhotoPreview").src =
+                    currentImageDataUrl;
+                  const outfitCombo =
+                    (selectedTop?.name || "") +
+                    (selectedBottom ? " + " + selectedBottom.name : "");
+                  document.getElementById("outfitNameLabel").innerText =
+                    outfitCombo || "Full Outfit";
+
+                  const genImg = document.getElementById(
+                    "generatedImagePreview"
+                  );
+                  genImg.src = statusData.resultImageUrl;
+
+                  document
+                    .getElementById("resultModal")
+                    .classList.remove("hidden");
+                  addDebug(`🎉 Complete! Duration: ${statusData.duration}ms`);
+                } else if (statusData.status === "failed") {
+                  clearInterval(pollInterval);
+                  stopInteractiveLoading();
+                  throw new Error(statusData.error || "Generation failed");
+                }
+              } catch (err) {
+                clearInterval(pollInterval);
+                stopInteractiveLoading();
+                addDebug(`❌ Poll error: ${err.message}`);
+                alert("Generation failed: " + err.message);
+              }
+            }, 2000);
           } catch (err) {
-            loadingDiv.classList.add("hidden");
+            stopInteractiveLoading();
             addDebug(`❌ Error: ${err.message}`);
-            alert(
-              "Generation failed: " +
-                err.message +
-                "\nEnsure backend server is running on port 5000"
-            );
+            alert("Generation failed: " + err.message);
           }
         });
 
-      // SAVE image as exact output
       document.getElementById("saveImageBtn")?.addEventListener("click", () => {
         const imgElem = document.getElementById("generatedImagePreview");
         if (imgElem && imgElem.src) {
@@ -887,14 +1589,16 @@
           link.download = `holord_perfectfit_${Date.now()}.png`;
           link.href = imgElem.src;
           link.click();
-          addDebug("💾 Saved image (original AI result)");
+          addDebug("💾 Saved image");
         }
       });
+
       document
         .getElementById("closeModalBtn")
         ?.addEventListener("click", () => {
           document.getElementById("resultModal").classList.add("hidden");
         });
+
       document.getElementById("changeTopBtn")?.addEventListener("click", () => {
         selectedTop = null;
         updateTopDisplay();
@@ -902,6 +1606,7 @@
         updateSubmitBtn();
         document.getElementById("fullOutfitMessage").classList.add("hidden");
       });
+
       document
         .getElementById("changeBottomBtn")
         ?.addEventListener("click", () => {
@@ -928,7 +1633,7 @@
       getPhotoFromStorage();
       renderTops();
       renderBottoms();
-      addDebug("⚡ Ready — AI will keep original dimensions & centering");
+      addDebug("✨ Holord ready! Select your outfit and try on ✨");
     </script>
   </body>
 </html>

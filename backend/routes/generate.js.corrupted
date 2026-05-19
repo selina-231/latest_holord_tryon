@@ -1,0 +1,180 @@
+require("dotenv").config();
+
+const fs = require("fs");
+const path = require("path");
+const { GoogleGenAI } = require("@google/genai");
+const sharp = require("sharp");
+
+const GEMINI_API_KEY = process.env.GEMINI_API_KEY;
+
+async function callNanoBanana(
+  photoPath,
+  clothingItems,
+  targetWidth = null,
+  targetHeight = null,
+  options = { fastMode: false }
+) {
+  try {
+    console.log(
+      `🔧 Starting Gemini (${options.fastMode ? "FAST" : "QUALITY"} mode)`
+    );
+
+    if (!GEMINI_API_KEY) {
+      throw new Error("❌ GEMINI_API_KEY missing from .env");
+    }
+
+    // Load original image
+    let photoBuffer = fs.readFileSync(photoPath);
+    const metadata = await sharp(photoBuffer).metadata();
+
+    // SPEED OPTIMIZATION: Reduce image size for faster AI processing
+    let finalWidth = targetWidth || metadata.width;
+    let finalHeight = targetHeight || metadata.height;
+    const MAX_SIZE = options.fastMode ? 512 : 1024;
+
+    if (metadata.width > MAX_SIZE || metadata.height > MAX_SIZE) {
+      const scale = MAX_SIZE / Math.max(metadata.width, metadata.height);
+      finalWidth = Math.floor(metadata.width * scale);
+      finalHeight = Math.floor(metadata.height * scale);
+      photoBuffer = await sharp(photoBuffer)
+        .resize(finalWidth, finalHeight, { fit: "inside" })
+        .toBuffer();
+      console.log(
+        `⚡ Photo resized: ${metadata.width}x${metadata.height} → ${finalWidth}x${finalHeight}`
+      );
+    }
+
+    const userPhotoBase64 = photoBuffer.toString("base64");
+
+    // Load and optimize clothing items
+    const clothingParts = [];
+    for (let i = 0; i < clothingItems.length; i++) {
+      const clothingFile = clothingItems[i];
+      let clothingPath = path.join(
+        __dirname,
+        "../../frontend/clothing",
+        clothingFile
+      );
+
+      if (!fs.existsSync(clothingPath)) {
+        clothingPath = path.join(__dirname, "../clothing", clothingFile);
+      }
+
+      if (!fs.existsSync(clothingPath)) {
+        throw new Error(`❌ Clothing file not found: ${clothingFile}`);
+      }
+
+      let clothingBuffer = fs.readFileSync(clothingPath);
+
+      // Resize clothing for speed
+      const clothingMeta = await sharp(clothingBuffer).metadata();
+      if (clothingMeta.width > 512) {
+        clothingBuffer = await sharp(clothingBuffer)
+          .resize(512, 512, { fit: "inside" })
+          .toBuffer();
+      }
+
+      const clothingBase64 = clothingBuffer.toString("base64");
+      clothingParts.push({
+        inlineData: {
+          mimeType: "image/png",
+          data: clothingBase64,
+        },
+      });
+
+      console.log(`📸 Clothing ${i + 1} loaded: ${clothingFile}`);
+    }
+
+    // SPEED OPTIMIZATION: Shorter prompt for faster generation
+    let prompt;
+    if (options.fastMode) {
+      // Super short prompt = 2-3x faster
+      prompt =
+        clothingItems.length === 1
+          ? `Dress the person in the last photo with the clothing from the first photo. Keep face, pose, background exactly the same. Output size: ${finalWidth}x${finalHeight}.`
+          : `Dress the person in last photo with TOP from first photo and BOTTOM from second photo. Keep face, pose, background exactly the same. Output size: ${finalWidth}x${finalHeight}.`;
+    } else {
+      // Original detailed prompt
+      prompt =
+        clothingItems.length === 1
+          ? `EXACT OUTPUT DIMENSIONS: The output image MUST be exactly ${finalWidth}x${finalHeight} pixels. DO NOT change the size or aspect ratio. Take the person from the last photo and realistically dress them in the clothing from the first photo. Keep the face, pose, body shape, lighting, and background identical. Only replace the clothing naturally with realistic folds, shadows, and proportions.`
+          : `EXACT OUTPUT DIMENSIONS: The output image MUST be exactly ${finalWidth}x${finalHeight} pixels. Take the person from the last photo and realistically dress them in the TOP from the first photo and BOTTOM from the second photo. Combine both clothing items naturally. Keep face, pose, background identical.`;
+    }
+
+    const parts = [
+      { text: prompt },
+      ...clothingParts,
+      {
+        inlineData: {
+          mimeType: "image/jpeg",
+          data: userPhotoBase64,
+        },
+      },
+    ];
+
+    console.log(
+      `📤 Sending to Gemini (${clothingItems.length} items, ${
+        options.fastMode ? "fast" : "quality"
+      } mode)`
+    );
+
+    const startTime = Date.now();
+    const ai = new GoogleGenAI({ apiKey: GEMINI_API_KEY });
+
+    // Use faster model for fast mode
+    const modelName = options.fastMode
+      ? "gemini-1.5-flash"
+      : "gemini-2.5-flash-image";
+    console.log(`🤖 Using model: ${modelName}`);
+
+    const response = await ai.models.generateContent({
+      model: modelName,
+      contents: [{ role: "user", parts: parts }],
+    });
+
+    const duration = Date.now() - startTime;
+    console.log(`⏱️ Gemini API call: ${duration}ms`);
+
+    const responseParts = response?.candidates?.[0]?.content?.parts || [];
+
+    for (const part of responseParts) {
+      if (part.inlineData) {
+        console.log("🎨 Image generated");
+
+        let imageBuffer = Buffer.from(part.inlineData.data, "base64");
+        const generatedMetadata = await sharp(imageBuffer).metadata();
+
+        // Resize if needed
+        if (
+          generatedMetadata.width !== finalWidth ||
+          generatedMetadata.height !== finalHeight
+        ) {
+          console.log(
+            `⚠️ Resizing: ${generatedMetadata.width}x${generatedMetadata.height} → ${finalWidth}x${finalHeight}`
+          );
+          imageBuffer = await sharp(imageBuffer)
+            .resize(finalWidth, finalHeight, {
+              fit: "cover",
+              position: "center",
+            })
+            .toBuffer();
+        }
+
+        const outputPath = path.join(
+          __dirname,
+          "../uploads/gemini_result_" + Date.now() + ".png"
+        );
+        fs.writeFileSync(outputPath, imageBuffer);
+        console.log(`💾 Image saved: ${outputPath}`);
+        return outputPath;
+      }
+    }
+
+    throw new Error("Gemini returned no image");
+  } catch (error) {
+    console.error("❌ Gemini Error:", error.message);
+    throw error;
+  }
+}
+
+module.exports = { callNanoBanana };

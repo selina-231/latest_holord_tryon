@@ -1,157 +1,185 @@
-// // routes/generate.js
-// const express = require("express");
-// const multer = require("multer");
-// const path = require("path");
-// const { callNanoBanana } = require("../services/nanobanana");
-// const { uploadToCDN } = require("../services/cdnUploader");
-// const { generateQRCode } = require("../services/qrCodeGenerator");
-
-// const router = express.Router();
-
-// // Multer setup for temporary uploads
-// const storage = multer.diskStorage({
-//   destination: function (req, file, cb) {
-//     cb(null, path.join(__dirname, "../uploads"));
-//   },
-//   filename: function (req, file, cb) {
-//     cb(null, Date.now() + path.extname(file.originalname));
-//   },
-// });
-// const upload = multer({ storage: storage });
-
-// router.post("/", upload.single("photo"), async (req, res) => {
-//   try {
-//     console.log("📸 Received generate request");
-
-//     if (!req.file) {
-//       throw new Error("No photo file uploaded");
-//     }
-
-//     const clothingChoice = req.body.clothing;
-//     const userPhotoPath = req.file.path;
-
-//     console.log("Clothing choice:", clothingChoice);
-//     console.log("User photo path:", userPhotoPath);
-
-//     // 1️⃣ Call NanoBanana AI
-//     console.log("🔄 Calling NanoBanana AI...");
-//     const aiImagePath = await callNanoBanana(userPhotoPath, clothingChoice);
-//     console.log("✅ AI image generated:", aiImagePath);
-
-//     // 2️⃣ Upload AI result to CDN
-//     console.log("🔄 Uploading to CDN...");
-//     const cdnUrl = await uploadToCDN(aiImagePath);
-//     console.log("✅ CDN URL:", cdnUrl);
-
-//     // 3️⃣ Generate QR code
-//     console.log("🔄 Generating QR code...");
-//     const qrCodeDataUrl = await generateQRCode(cdnUrl);
-//     console.log("✅ QR code generated");
-
-//     console.log("🎉 Success! Returning response...");
-
-//     // 4️⃣ Return response to frontend
-//     res.json({
-//       success: true,
-//       resultImageUrl: cdnUrl,
-//       qrCode: qrCodeDataUrl,
-//       message: "Virtual try-on generated successfully!"
-//     });
-
-//   } catch (err) {
-//     console.error("❌ Error in generate route:", err);
-//     console.error("Error stack:", err.stack);
-//     res.status(500).json({
-//       success: false,
-//       error: "Something went wrong",
-//       details: err.message,
-//       stack: process.env.NODE_ENV === 'development' ? err.stack : undefined
-//     });
-//   }
-// });
-
-// module.exports = router;
-// routes/generate.js
 const express = require("express");
 const multer = require("multer");
 const path = require("path");
+const { v4: uuidv4 } = require("uuid");
+const fs = require("fs");
+
 const { callNanoBanana } = require("../services/nanobanana");
 const { uploadToCDN } = require("../services/cdnUploader");
 const { generateQRCode } = require("../services/qrCodeGenerator");
 
 const router = express.Router();
 
-// Multer setup for temporary uploads
+// Job storage
+const jobs = {};
+const jobQueue = [];
+let isProcessing = false;
+
+// Multer setup
 const storage = multer.diskStorage({
-  destination: function (req, file, cb) {
-    cb(null, path.join(__dirname, "../uploads"));
+  destination: (req, file, cb) => {
+    const uploadDir = path.join(__dirname, "../uploads");
+    if (!fs.existsSync(uploadDir)) {
+      fs.mkdirSync(uploadDir, { recursive: true });
+    }
+    cb(null, uploadDir);
   },
-  filename: function (req, file, cb) {
+  filename: (req, file, cb) => {
     cb(null, Date.now() + path.extname(file.originalname));
   },
 });
-const upload = multer({ storage: storage });
 
-// routes/generate.js - Ensure this part is correct
-router.post("/", upload.single("photo"), async (req, res) => {
+const upload = multer({ storage });
+
+// Process job in background
+async function processJob(jobId, photoPath, clothingItems) {
+  const startTime = Date.now();
+
   try {
-    console.log("📸 Received generate request");
+    console.log(`🤖 AI started for job ${jobId}`);
+    jobs[jobId].status = "processing";
+    jobs[jobId].progress = "AI is generating your outfit...";
+
+    const aiImagePath = await callNanoBanana(photoPath, clothingItems);
+
+    jobs[jobId].progress = "Uploading to CDN...";
+    const cdnUrl = await uploadToCDN(aiImagePath);
+
+    jobs[jobId].progress = "Generating QR code...";
+    const qrCode = await generateQRCode(cdnUrl);
+
+    jobs[jobId] = {
+      status: "completed",
+      resultImageUrl: cdnUrl,
+      qrCode: qrCode,
+      duration: Date.now() - startTime,
+      completedAt: new Date().toISOString(),
+    };
+
+    console.log(`🎉 Job ${jobId} completed in ${Date.now() - startTime}ms`);
+  } catch (error) {
+    console.error(`❌ Job ${jobId} failed:`, error.message);
+    jobs[jobId] = {
+      status: "failed",
+      error: error.message,
+      failedAt: new Date().toISOString(),
+    };
+  } finally {
+    isProcessing = false;
+    processQueue();
+  }
+}
+
+// Queue processor
+async function processQueue() {
+  if (isProcessing) return;
+  if (jobQueue.length === 0) return;
+
+  isProcessing = true;
+  const nextJob = jobQueue.shift();
+  await processJob(nextJob.jobId, nextJob.photoPath, nextJob.clothingItems);
+}
+
+// ============================================
+// ROUTE 1: Generate (POST)
+// ============================================
+router.post("/", upload.single("photo"), async (req, res) => {
+  const requestStart = Date.now();
+
+  try {
+    console.log("\n📸 ===== NEW REQUEST =====");
 
     if (!req.file) {
-      throw new Error("No photo file uploaded");
+      return res.status(400).json({ error: "No photo uploaded" });
     }
 
-    // Collect all clothing items
-    const clothingItems = [];
+    // Parse clothing items
+    let clothingItems = [];
 
-    // Check for multiple clothing items (clothing_0, clothing_1)
     if (req.body.clothing_0) clothingItems.push(req.body.clothing_0);
     if (req.body.clothing_1) clothingItems.push(req.body.clothing_1);
+    if (req.body.clothing) clothingItems.push(req.body.clothing);
 
-    // If no multi items, check for single clothing
-    if (clothingItems.length === 0 && req.body.clothing) {
-      clothingItems.push(req.body.clothing);
+    if (req.body.clothingItems) {
+      try {
+        const parsed = JSON.parse(req.body.clothingItems);
+        if (Array.isArray(parsed)) {
+          clothingItems.push(...parsed);
+        }
+      } catch (e) {}
     }
 
     if (clothingItems.length === 0) {
-      throw new Error("No clothing items provided");
+      return res.status(400).json({ error: "No clothing selected" });
     }
 
-    const userPhotoPath = req.file.path;
-    console.log("User photo path:", userPhotoPath);
-    console.log("Clothing items:", clothingItems);
+    const jobId = uuidv4();
 
-    // Call NanoBanana with ALL clothing items
-    console.log(
-      `🔄 Calling NanoBanana AI with ${clothingItems.length} item(s)...`
-    );
-    const aiImagePath = await callNanoBanana(userPhotoPath, clothingItems);
-    console.log("✅ AI image generated:", aiImagePath);
+    jobs[jobId] = {
+      status: "queued",
+      createdAt: new Date().toISOString(),
+    };
 
-    // Upload to CDN
-    console.log("🔄 Uploading to CDN...");
-    const cdnUrl = await uploadToCDN(aiImagePath);
-    console.log("✅ CDN URL:", cdnUrl);
+    jobQueue.push({ jobId, photoPath: req.file.path, clothingItems });
 
-    // Generate QR code
-    console.log("🔄 Generating QR code...");
-    const qrCodeDataUrl = await generateQRCode(cdnUrl);
-    console.log("✅ QR code generated");
+    if (!isProcessing) processQueue();
 
     res.json({
       success: true,
-      resultImageUrl: cdnUrl,
-      qrCode: qrCodeDataUrl,
-      message: `Virtual try-on generated successfully with ${clothingItems.length} item(s)!`,
+      jobId: jobId,
+      status: "queued",
+      message: "Your outfit is being generated",
+      responseTime: `${Date.now() - requestStart}ms`,
     });
-  } catch (err) {
-    console.error("❌ Error in generate route:", err);
-    res.status(500).json({
-      success: false,
-      error: err.message,
-      details: err.stack,
-    });
+  } catch (error) {
+    console.error("❌ Error:", error);
+    res.status(500).json({ success: false, error: error.message });
   }
 });
 
+// ============================================
+// ROUTE 2: Check Status (GET) - THIS IS WHAT YOU NEED
+// ============================================
+router.get("/status/:jobId", (req, res) => {
+  const job = jobs[req.params.jobId];
+
+  if (!job) {
+    return res.status(404).json({
+      success: false,
+      error: "Job not found",
+    });
+  }
+
+  const response = {
+    success: true,
+    jobId: req.params.jobId,
+    status: job.status,
+    createdAt: job.createdAt,
+  };
+
+  if (job.progress) response.progress = job.progress;
+  if (job.status === "completed") {
+    response.resultImageUrl = job.resultImageUrl;
+    response.qrCode = job.qrCode;
+    response.duration = job.duration;
+  }
+  if (job.status === "failed") response.error = job.error;
+
+  res.json(response);
+});
+
+// ============================================
+// ROUTE 3: Queue Stats (GET)
+// ============================================
+router.get("/queue/stats", (req, res) => {
+  res.json({
+    queueLength: jobQueue.length,
+    isProcessing: isProcessing,
+    totalJobs: Object.keys(jobs).length,
+  });
+});
+router.get("/test", (req, res) => {
+  res.json({ message: "Route is working!", timestamp: Date.now() });
+});
 module.exports = router;
+
