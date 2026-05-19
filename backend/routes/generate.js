@@ -32,7 +32,7 @@ const storage = multer.diskStorage({
 const upload = multer({ storage });
 
 // Process job in background
-async function processJob(jobId, photoPath, clothingItems) {
+async function processJob(jobId, photoPath, clothingItems, outfitType) {
   const startTime = Date.now();
 
   try {
@@ -40,7 +40,7 @@ async function processJob(jobId, photoPath, clothingItems) {
     jobs[jobId].status = "processing";
     jobs[jobId].progress = "AI is generating your outfit...";
 
-    const aiImagePath = await callNanoBanana(photoPath, clothingItems);
+    const aiImagePath = await callNanoBanana(photoPath, clothingItems, null, null, outfitType);
 
     jobs[jobId].progress = "Uploading to CDN...";
     const cdnUrl = await uploadToCDN(aiImagePath);
@@ -77,7 +77,7 @@ async function processQueue() {
 
   isProcessing = true;
   const nextJob = jobQueue.shift();
-  await processJob(nextJob.jobId, nextJob.photoPath, nextJob.clothingItems);
+  await processJob(nextJob.jobId, nextJob.photoPath, nextJob.clothingItems, nextJob.outfitType);
 }
 
 // ============================================
@@ -120,7 +120,8 @@ router.post("/", upload.single("photo"), async (req, res) => {
       createdAt: new Date().toISOString(),
     };
 
-    jobQueue.push({ jobId, photoPath: req.file.path, clothingItems });
+    const outfitType = req.body.outfitType || "top";
+    jobQueue.push({ jobId, photoPath: req.file.path, clothingItems, outfitType });
 
     if (!isProcessing) processQueue();
 

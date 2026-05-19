@@ -644,33 +644,6 @@
         box-shadow: 0 8px 20px rgba(0, 0, 0, 0.3);
       }
 
-      .debug-info {
-        background: #0a0c15;
-        border-radius: 14px;
-        padding: 0.8rem;
-        font-family: monospace;
-        font-size: 0.7rem;
-        color: #9ca3af;
-        margin-top: 1rem;
-      }
-
-      .live-debug {
-        position: fixed;
-        bottom: 12px;
-        left: 12px;
-        background: rgba(0, 0, 0, 0.7);
-        backdrop-filter: blur(8px);
-        color: #4ade80;
-        font-family: monospace;
-        font-size: 10px;
-        padding: 8px 12px;
-        border-radius: 12px;
-        z-index: 1000;
-        max-width: 300px;
-        pointer-events: none;
-        border-left: 3px solid #3b82f6;
-      }
-
       .full-outfit-message {
         background: #fbbf2422;
         border: 1px solid #fbbf24;
@@ -679,6 +652,58 @@
         font-size: 0.7rem;
         text-align: center;
         color: #fde047;
+      }
+
+      .loading-references {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 10px;
+        margin: 10px 0 4px;
+        flex-wrap: wrap;
+      }
+      .ref-img-wrap {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 4px;
+      }
+      .ref-img {
+        width: 62px;
+        height: 78px;
+        object-fit: cover;
+        border-radius: 10px;
+        border: 1.5px solid rgba(96,165,250,0.45);
+        background: #1e1f2c;
+        box-shadow: 0 2px 8px rgba(0,0,0,0.4);
+      }
+      .ref-label {
+        font-size: 9px;
+        color: #94a3b8;
+        max-width: 64px;
+        text-align: center;
+        overflow: hidden;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+      }
+      .ref-arrow { font-size: 18px; color: #3b82f6; opacity: 0.7; }
+
+      .bottoms-section-locked {
+        position: relative;
+        pointer-events: none;
+      }
+      .bottoms-section-locked::after {
+        position: absolute;
+        inset: 0;
+        background: rgba(10, 10, 20, 0.75);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 0.72rem;
+        color: #fde047;
+        border-radius: 12px;
+        pointer-events: none;
+        backdrop-filter: blur(2px);
       }
 
       button:disabled {
@@ -697,11 +722,6 @@
     </style>
   </head>
   <body>
-    <div id="liveDebug" class="live-debug">
-      <strong>⚡ HOLORD</strong>
-      <div id="debugMessages" style="font-size: 9px; margin-top: 4px"></div>
-    </div>
-
     <!-- PHOTO STAGE -->
     <div class="photo-stage">
       <div class="image-wrapper" id="imageWrapper">
@@ -729,6 +749,9 @@
         <p class="loading-subtitle" id="loadingSubtitle">
           Analyzing your style
         </p>
+
+        <!-- Reference images strip -->
+        <div id="loadingReferences" class="loading-references"></div>
 
         <div class="progress-wrapper">
           <div class="progress-bar-bg">
@@ -903,7 +926,7 @@
         </div>
 
         <!-- BOTTOMS section -->
-        <div class="outfit-section mb-5">
+        <div id="bottomsSection" class="outfit-section mb-5">
           <div class="section-title">
             <span class="section-badge">2</span> Bottom (optional)
           </div>
@@ -966,7 +989,7 @@
           category: "formal",
           image: "clothing/suit.png",
           clothingFile: "suit.png",
-          type: "full",
+          type: "top",
         },
         {
           id: 3,
@@ -1036,8 +1059,8 @@
           id: 7,
           name: "Brown Pants",
           category: "casual",
-          image: "clothing/brown_shorts.png",
-          clothingFile: "brown_shorts.png",
+          image: "clothing/brown_pants.png",
+          clothingFile: "brown_pants.png",
           type: "bottom",
         },
         {
@@ -1100,13 +1123,6 @@
         "Making you look fabulous...",
         "✨ Adding some magic dust...",
       ];
-
-      function addDebug(msg) {
-        console.log(msg);
-        const div = document.getElementById("debugMessages");
-        if (div)
-          div.innerHTML += `<div>▶ ${new Date().toLocaleTimeString()} ${msg}</div>`;
-      }
 
       // ========== LOADING ANIMATION FUNCTIONS ==========
       function createParticles() {
@@ -1295,9 +1311,6 @@
           img.onload = () => {
             originalDimensions.width = img.width;
             originalDimensions.height = img.height;
-            addDebug(
-              `📐 Original image dimensions: ${img.width} x ${img.height} (preserved)`
-            );
             imgElement.src = dataUrl;
             imgElement.style.display = "block";
             imgElement.style.width = "auto";
@@ -1317,7 +1330,6 @@
       function getPhotoFromStorage() {
         const stored = localStorage.getItem("userPhoto");
         if (stored && stored.length > 100) {
-          addDebug("📸 Retrieved photo from capture.html");
           const byteString = atob(stored.split(",")[1]);
           const mime = stored.split(",")[0].split(":")[1].split(";")[0];
           const ab = new ArrayBuffer(byteString.length);
@@ -1326,11 +1338,8 @@
             ia[i] = byteString.charCodeAt(i);
           const blob = new Blob([ab], { type: mime });
           const file = new File([blob], "user_photo.jpg", { type: mime });
-          loadAndDisplayUserPhoto(stored, file).catch((e) =>
-            addDebug("⚠️ " + e.message)
-          );
+          loadAndDisplayUserPhoto(stored, file).catch(() => {});
         } else {
-          addDebug("❌ No photo. Use capture.html first.");
           alert(
             "No photo found! Please upload/capture photo from capture page first."
           );
@@ -1362,9 +1371,7 @@
         }" class="outfit-image" onerror="this.src='data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%27300%27 height=%27200%27%3E%3Crect width=%27300%27 height=%27200%27 fill=%27%23333%27/%3E%3Ctext x=%27150%27 y=%27100%27 fill=%27white%27 text-anchor=%27middle%27%3E${
             outfit.name
           }%3C/text%3E%3C/svg%3E'">
-        <div class="outfit-name">${outfit.name}${
-            outfit.type === "full" ? " (full)" : ""
-          }</div>
+        <div class="outfit-name">${outfit.name}</div>
         ${
           selectedTop?.id === outfit.id
             ? '<div class="selection-badge">✓</div>'
@@ -1407,15 +1414,21 @@
       }
 
       function selectTop(outfit) {
-        addDebug(`👕 Top: ${outfit.name}`);
         selectedTop = outfit;
 
         if (outfit.type === "full") {
+          selectedBottom = null; // clear any selected bottom
           document
             .getElementById("fullOutfitMessage")
             .classList.remove("hidden");
+          document
+            .getElementById("bottomsSection")
+            .classList.add("bottoms-section-locked");
         } else {
           document.getElementById("fullOutfitMessage").classList.add("hidden");
+          document
+            .getElementById("bottomsSection")
+            .classList.remove("bottoms-section-locked");
         }
 
         updateTopDisplay();
@@ -1425,7 +1438,6 @@
       }
 
       function selectBottom(outfit) {
-        addDebug(`👖 Bottom: ${outfit.name}`);
         selectedBottom = outfit;
         updateBottomDisplay();
         renderBottoms();
@@ -1484,13 +1496,11 @@
       function getClothingFiles() {
         let files = [];
 
-        if (selectedTop && selectedTop.type !== "full") {
+        if (selectedTop) {
           files.push(selectedTop.clothingFile);
-        } else if (selectedTop?.type === "full") {
-          files.push(selectedTop.clothingFile);
-          return files;
         }
 
+        // Always include bottom if selected (even alongside a full-type top)
         if (selectedBottom) {
           files.push(selectedBottom.clothingFile);
         }
@@ -1510,14 +1520,49 @@
           const loadingDiv = document.getElementById("loadingOverlay");
           loadingDiv.classList.remove("hidden");
 
+          // Populate reference images strip
+          const refContainer = document.getElementById("loadingReferences");
+          refContainer.innerHTML = "";
+          if (currentImageDataUrl) {
+            refContainer.innerHTML += `
+              <div class="ref-img-wrap">
+                <img src="${currentImageDataUrl}" class="ref-img" alt="You">
+                <span class="ref-label">You</span>
+              </div>
+              <div class="ref-arrow">→</div>`;
+          }
+          if (selectedTop) {
+            refContainer.innerHTML += `
+              <div class="ref-img-wrap">
+                <img src="${selectedTop.image}" class="ref-img" alt="${selectedTop.name}">
+                <span class="ref-label">${selectedTop.name}</span>
+              </div>`;
+          }
+          if (selectedBottom) {
+            refContainer.innerHTML += `
+              <div class="ref-arrow">+</div>
+              <div class="ref-img-wrap">
+                <img src="${selectedBottom.image}" class="ref-img" alt="${selectedBottom.name}">
+                <span class="ref-label">${selectedBottom.name}</span>
+              </div>`;
+          }
+
           // Start interactive loading animation
           startInteractiveLoading();
 
-          addDebug(`🚀 Send: ${getClothingFiles().join(" + ")}`);
+          // If a full-type top is paired with a separate bottom, treat as top_bottom
+          const outfitType = (selectedTop?.type === "full" && selectedBottom)
+            ? "top_bottom"
+            : selectedTop?.type === "full"
+              ? "full"
+              : selectedTop && selectedBottom
+                ? "top_bottom"
+                : "top";
 
           const formData = new FormData();
           formData.append("photo", currentImageFile);
           formData.append("clothingItems", JSON.stringify(getClothingFiles()));
+          formData.append("outfitType", outfitType);
 
           try {
             const response = await fetch("/api/generate", {
@@ -1532,7 +1577,6 @@
             if (!result.success) throw new Error(result.error);
 
             const jobId = result.jobId;
-            addDebug(`✅ Job created: ${jobId}`);
 
             if (pollInterval) clearInterval(pollInterval);
 
@@ -1562,7 +1606,6 @@
                   document
                     .getElementById("resultModal")
                     .classList.remove("hidden");
-                  addDebug(`🎉 Complete! Duration: ${statusData.duration}ms`);
                 } else if (statusData.status === "failed") {
                   clearInterval(pollInterval);
                   stopInteractiveLoading();
@@ -1571,13 +1614,11 @@
               } catch (err) {
                 clearInterval(pollInterval);
                 stopInteractiveLoading();
-                addDebug(`❌ Poll error: ${err.message}`);
                 alert("Generation failed: " + err.message);
               }
             }, 2000);
           } catch (err) {
             stopInteractiveLoading();
-            addDebug(`❌ Error: ${err.message}`);
             alert("Generation failed: " + err.message);
           }
         });
@@ -1589,7 +1630,6 @@
           link.download = `holord_perfectfit_${Date.now()}.png`;
           link.href = imgElem.src;
           link.click();
-          addDebug("💾 Saved image");
         }
       });
 
@@ -1605,6 +1645,7 @@
         renderTops();
         updateSubmitBtn();
         document.getElementById("fullOutfitMessage").classList.add("hidden");
+        document.getElementById("bottomsSection").classList.remove("bottoms-section-locked");
       });
 
       document
@@ -1633,7 +1674,6 @@
       getPhotoFromStorage();
       renderTops();
       renderBottoms();
-      addDebug("✨ Holord ready! Select your outfit and try on ✨");
     </script>
   </body>
 </html>
